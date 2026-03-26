@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FinanceService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">PersonalFinanceManager</a> &gt; <a href="index.source.html" class="el_package">manager.service</a> &gt; <span class="el_source">FinanceService.java</span></div><h1>FinanceService.java</h1><pre class="source lang-java linenums">package manager.service;
+
+import manager.dto.TransactionDTO;
+import org.springframework.data.domain.Pageable;
+
+import manager.dto.UserDTO;
+import manager.exceptions.BudgetExceededException;
+import manager.exceptions.ResourceNotFoundException;
+import manager.model.Transaction;
+import manager.model.User;
+import manager.repository.TransactionRepository;
+import manager.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+
+@Service
+<span class="fc" id="L21">public class FinanceService {</span>
+
+    @Autowired
+    private TransactionRepository transactionRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    public TransactionDTO addTransaction(Long userId, Transaction transaction) {
+<span class="fc" id="L30">        User user = userRepository.findById(userId)</span>
+<span class="fc" id="L31">            .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;User not found with id: &quot; + userId));</span>
+
+
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (user.getMonthlyBudgetLimit() != null) {</span>
+<span class="fc" id="L35">            double currentMonthTotal = calculateMonthlyTotal(user, transaction.getDate());</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">            if (currentMonthTotal + transaction.getAmount() &gt; user.getMonthlyBudgetLimit()) {</span>
+<span class="fc" id="L37">                throw new BudgetExceededException(&quot;Transaction exceeds monthly budget of &quot; + user.getMonthlyBudgetLimit());</span>
+            }
+        }
+
+<span class="fc" id="L41">        transaction.setUser(user);</span>
+<span class="fc" id="L42">        Transaction saved = transactionRepository.save(transaction);</span>
+<span class="fc" id="L43">        return mapToDTO(saved);</span>
+    }
+
+    public Page&lt;TransactionDTO&gt; getUserTransactions(Long userId, LocalDate start, LocalDate end, Pageable pageable) {
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        if (!userRepository.existsById(userId)) {</span>
+<span class="nc" id="L48">            throw new ResourceNotFoundException(&quot;User not found&quot;);</span>
+        }
+
+<span class="fc" id="L51">        return transactionRepository</span>
+<span class="fc" id="L52">                .findByUserIdAndDateBetween(userId, start, end, pageable)</span>
+<span class="fc" id="L53">                .map(this::mapToDTO);</span>
+    }
+    
+    private double calculateMonthlyTotal(User user, LocalDate date) {
+<span class="fc" id="L57">        LocalDate start = date.with(TemporalAdjusters.firstDayOfMonth());</span>
+<span class="fc" id="L58">        LocalDate end = date.with(TemporalAdjusters.lastDayOfMonth());</span>
+      
+<span class="fc" id="L60">        return transactionRepository.findByUserIdAndDateBetween(user.getId(), start, end, Pageable.unpaged())</span>
+<span class="fc" id="L61">                .stream().mapToDouble(Transaction::getAmount).sum();</span>
+    }
+
+    private TransactionDTO mapToDTO(Transaction t) {
+<span class="fc" id="L65">        return new TransactionDTO(t.getAmount(), t.getCategory(), t.getDate(), t.getDescription());</span>
+    }
+    
+
+    public User createUser(User user) {
+<span class="fc" id="L70">        return userRepository.save(user);</span>
+    }
+    
+    public User updateUser(Long userId, UserDTO userDTO) {
+
+<span class="fc" id="L75">        User existingUser = userRepository.findById(userId)</span>
+<span class="fc" id="L76">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L77">                        new ResourceNotFoundException(&quot;User not found with id: &quot; + userId));</span>
+
+<span class="fc" id="L79">        existingUser.setName(userDTO.getName());</span>
+<span class="fc" id="L80">        existingUser.setMonthlyBudgetLimit(userDTO.getMonthlyBudgetLimit());</span>
+
+<span class="fc" id="L82">        return userRepository.save(existingUser);</span>
+    }
+
+    
+    public TransactionDTO updateTransaction(
+            Long userId,
+            Long transactionId,
+            Transaction updatedTransaction) {
+
+<span class="nc" id="L91">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L92">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L93">                        new ResourceNotFoundException(&quot;User not found with id: &quot; + userId));</span>
+
+<span class="nc" id="L95">        Transaction existingTransaction = transactionRepository.findById(transactionId)</span>
+<span class="nc" id="L96">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L97">                        new ResourceNotFoundException(&quot;Transaction not found with id: &quot; + transactionId));</span>
+
+<span class="nc bnc" id="L99" title="All 2 branches missed.">        if (!existingTransaction.getUser().getId().equals(userId)) {</span>
+<span class="nc" id="L100">            throw new ResourceNotFoundException(&quot;Transaction does not belong to user &quot; + userId);</span>
+        }
+
+        // Budget check
+<span class="nc bnc" id="L104" title="All 2 branches missed.">        if (user.getMonthlyBudgetLimit() != null) {</span>
+<span class="nc" id="L105">            double currentMonthTotal = calculateMonthlyTotal(user, updatedTransaction.getDate())</span>
+<span class="nc" id="L106">                    - existingTransaction.getAmount();</span>
+
+<span class="nc bnc" id="L108" title="All 2 branches missed.">            if (currentMonthTotal + updatedTransaction.getAmount() &gt; user.getMonthlyBudgetLimit()) {</span>
+<span class="nc" id="L109">                throw new BudgetExceededException(</span>
+<span class="nc" id="L110">                        &quot;Updated transaction exceeds monthly budget of &quot; + user.getMonthlyBudgetLimit());</span>
+            }
+        }
+
+<span class="nc" id="L114">        existingTransaction.setAmount(updatedTransaction.getAmount());</span>
+<span class="nc" id="L115">        existingTransaction.setCategory(updatedTransaction.getCategory());</span>
+<span class="nc" id="L116">        existingTransaction.setDate(updatedTransaction.getDate());</span>
+<span class="nc" id="L117">        existingTransaction.setDescription(updatedTransaction.getDescription());</span>
+
+<span class="nc" id="L119">        Transaction saved = transactionRepository.save(existingTransaction);</span>
+<span class="nc" id="L120">        return mapToDTO(saved);</span>
+    }
+
+    public void deleteUser(Long userId) {
+<span class="fc" id="L124">        User user = userRepository.findById(userId)</span>
+<span class="fc" id="L125">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L126">                        new ResourceNotFoundException(&quot;User not found with id: &quot; + userId));</span>
+
+<span class="fc" id="L128">        userRepository.delete(user);</span>
+<span class="fc" id="L129">    }</span>
+    
+    public void deleteTransaction(Long userId, Long transactionId) {
+
+<span class="nc" id="L133">        Transaction transaction = transactionRepository.findById(transactionId)</span>
+<span class="nc" id="L134">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L135">                        new ResourceNotFoundException(&quot;Transaction not found with id: &quot; + transactionId));</span>
+
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        if (!transaction.getUser().getId().equals(userId)) {</span>
+<span class="nc" id="L138">            throw new ResourceNotFoundException(</span>
+<span class="nc" id="L139">                    &quot;Transaction does not belong to user &quot; + userId);</span>
+        }
+
+<span class="nc" id="L142">        transactionRepository.delete(transaction);</span>
+<span class="nc" id="L143">    }</span>
+    
+    public UserDTO getUserById(Long userId) {
+
+<span class="fc" id="L147">        User user = userRepository.findById(userId)</span>
+<span class="pc" id="L148">                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;User not found&quot;));</span>
+
+<span class="fc" id="L150">        return mapToUserDTO(user);</span>
+    }
+    
+    private UserDTO mapToUserDTO(User user) {
+<span class="fc" id="L154">        UserDTO dto = new UserDTO();</span>
+<span class="fc" id="L155">        dto.setId(user.getId());</span>
+<span class="fc" id="L156">        dto.setName(user.getName());</span>
+<span class="fc" id="L157">        dto.setMonthlyBudgetLimit(user.getMonthlyBudgetLimit());</span>
+<span class="fc" id="L158">        return dto;</span>
+    }
+
+
+
+
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

@@ -1,0 +1,14 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+PersonalFinanceManager,manager.controller,FinanceController,38,42,2,2,11,10,7,4,5,4
+PersonalFinanceManager,manager.controller,FinanceController.GlobalExceptionHandler,48,6,0,0,13,1,4,1,4,1
+PersonalFinanceManager,manager,PersonalFinanceManagerApplication,5,3,0,0,2,1,1,1,1,1
+PersonalFinanceManager,manager.service,FinanceService,160,181,9,5,31,37,13,13,8,11
+PersonalFinanceManager,manager.model,User,4,29,0,0,2,11,1,7,1,7
+PersonalFinanceManager,manager.model,Transaction,18,45,0,0,7,19,1,13,1,13
+PersonalFinanceManager,manager.model,Category,0,64,0,0,0,2,0,1,0,1
+PersonalFinanceManager,manager.dto,UserDTO,7,21,0,0,3,9,2,6,2,6
+PersonalFinanceManager,manager.dto,TransactionDTO,0,27,0,0,0,10,0,5,0,5
+PersonalFinanceManager,manager.exceptions,BudgetExceededException,0,4,0,0,0,2,0,1,0,1
+PersonalFinanceManager,manager.exceptions,GlobalExceptionHandler,6,42,0,0,1,8,1,3,1,3
+PersonalFinanceManager,manager.exceptions,ApiError,21,0,0,0,8,0,4,0,4,0
+PersonalFinanceManager,manager.exceptions,ResourceNotFoundException,0,4,0,0,0,2,0,1,0,1

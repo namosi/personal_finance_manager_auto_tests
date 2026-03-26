@@ -1,0 +1,5 @@
+manager/PersonalFinanceManagerApplicationTests.class
+manager/integration/FinanceIntegrationTest.class
+manager/service/FinanceServiceTest.class
+manager/repository/TransactionRepositoryTest.class
+manager/controller/FinanceControllerTest.class

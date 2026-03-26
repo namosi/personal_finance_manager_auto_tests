@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FinanceController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">PersonalFinanceManager</a> &gt; <a href="index.source.html" class="el_package">manager.controller</a> &gt; <span class="el_source">FinanceController.java</span></div><h1>FinanceController.java</h1><pre class="source lang-java linenums">package manager.controller;
+
+import manager.dto.TransactionDTO;
+import org.springframework.data.domain.Pageable;
+import manager.dto.UserDTO;
+import manager.exceptions.ApiError;
+import manager.exceptions.BudgetExceededException;
+import manager.exceptions.ResourceNotFoundException;
+import manager.model.Transaction;
+import manager.model.User;
+import manager.service.FinanceService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+
+import jakarta.validation.Valid;
+import java.time.LocalDate;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping(&quot;/api/users&quot;)
+<span class="fc" id="L26">public class FinanceController {</span>
+
+    @Autowired
+    private FinanceService financeService;
+    
+    //Create User
+    @PostMapping
+    public User createUser(@RequestBody User user) {
+<span class="fc" id="L34">        return financeService.createUser(user);</span>
+    }
+    
+    //Add Transaction
+    @PostMapping(&quot;/{userId}/transactions&quot;)
+    public ResponseEntity&lt;TransactionDTO&gt; addTransaction(
+            @PathVariable Long userId,
+            @Valid @RequestBody Transaction transaction) {
+<span class="fc" id="L42">        return new ResponseEntity&lt;&gt;(financeService.addTransaction(userId, transaction), HttpStatus.CREATED);</span>
+    }
+
+    //Get Transactions with Filter and Pagination
+    @GetMapping(&quot;/{userId}/transactions&quot;)
+    public ResponseEntity&lt;Page&lt;TransactionDTO&gt;&gt; getTransactions(
+            @PathVariable Long userId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            Pageable pageable
+    ) {
+
+        //Default to current year if dates are missing
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">        if (startDate == null) {</span>
+<span class="fc" id="L58">            startDate = LocalDate.now().withDayOfYear(1);</span>
+        }
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        if (endDate == null) {</span>
+<span class="fc" id="L61">            endDate = LocalDate.now().withDayOfYear(LocalDate.now().lengthOfYear());</span>
+        }
+
+<span class="fc" id="L64">        Page&lt;TransactionDTO&gt; transactions =</span>
+<span class="fc" id="L65">                financeService.getUserTransactions(userId, startDate, endDate, pageable);</span>
+
+<span class="fc" id="L67">        return ResponseEntity.ok(transactions);</span>
+    }
+
+    
+    //Update User
+    @PutMapping(&quot;/{userId}&quot;)
+    public ResponseEntity&lt;User&gt; updateUser(
+            @PathVariable Long userId,
+            @Valid @RequestBody UserDTO userDTO) {
+
+<span class="nc" id="L77">        User updated = financeService.updateUser(userId, userDTO);</span>
+<span class="nc" id="L78">        return ResponseEntity.ok(updated);</span>
+    }
+    
+     //Update Transaction
+    @PutMapping(&quot;/{userId}/transactions/{transactionId}&quot;)
+    public ResponseEntity&lt;TransactionDTO&gt; updateTransaction(
+            @PathVariable Long userId,
+            @PathVariable Long transactionId,
+            @RequestBody Transaction transaction) {
+
+<span class="nc" id="L88">        TransactionDTO updatedTransaction =</span>
+<span class="nc" id="L89">                financeService.updateTransaction(userId, transactionId, transaction);</span>
+
+<span class="nc" id="L91">        return ResponseEntity.ok(updatedTransaction);</span>
+    }
+    
+    @DeleteMapping(&quot;/{userId}&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUser(@PathVariable Long userId) {
+<span class="nc" id="L97">        financeService.deleteUser(userId);</span>
+<span class="nc" id="L98">    }</span>
+
+    
+    @DeleteMapping(&quot;/{userId}/transactions/{transactionId}&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTransaction(
+            @PathVariable Long userId,
+            @PathVariable Long transactionId) {
+
+<span class="nc" id="L107">        financeService.deleteTransaction(userId, transactionId);</span>
+<span class="nc" id="L108">    }</span>
+    
+    @GetMapping(&quot;/{userId}&quot;)
+    public ResponseEntity&lt;UserDTO&gt; getUserById(@PathVariable Long userId) {
+
+<span class="nc" id="L113">        UserDTO user = financeService.getUserById(userId);</span>
+
+<span class="nc" id="L115">        return ResponseEntity.ok(user);</span>
+    }
+    
+    @RestControllerAdvice
+<span class="fc" id="L119">    public class GlobalExceptionHandler {</span>
+
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ResponseEntity&lt;ApiError&gt; handleValidation(MethodArgumentNotValidException ex) {
+
+<span class="nc" id="L124">            String message = ex.getBindingResult()</span>
+<span class="nc" id="L125">                    .getFieldErrors()</span>
+<span class="nc" id="L126">                    .stream()</span>
+<span class="nc" id="L127">                    .map(error -&gt; error.getField() + &quot;: &quot; + error.getDefaultMessage())</span>
+<span class="nc" id="L128">                    .collect(Collectors.joining(&quot;, &quot;));</span>
+
+<span class="nc" id="L130">            ApiError error = new ApiError(</span>
+<span class="nc" id="L131">                    HttpStatus.BAD_REQUEST.value(),</span>
+<span class="nc" id="L132">                    message</span>
+            );
+
+<span class="nc" id="L135">            return ResponseEntity.badRequest().body(error);</span>
+        }
+
+        @ExceptionHandler(ResourceNotFoundException.class)
+        public ResponseEntity&lt;ApiError&gt; handleNotFound(ResourceNotFoundException ex) {
+<span class="nc" id="L140">            return ResponseEntity.status(HttpStatus.NOT_FOUND)</span>
+<span class="nc" id="L141">                    .body(new ApiError(404, ex.getMessage()));</span>
+        }
+
+        @ExceptionHandler(BudgetExceededException.class)
+        public ResponseEntity&lt;ApiError&gt; handleBudget(BudgetExceededException ex) {
+<span class="nc" id="L146">            return ResponseEntity.status(HttpStatus.BAD_REQUEST)</span>
+<span class="nc" id="L147">                    .body(new ApiError(400, ex.getMessage()));</span>
+        }
+    }
+
+
+    
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>
